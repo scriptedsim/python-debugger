@@ -3,136 +3,226 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PatchProof - Python Debugger</title>
+    <title>PatchProof — Python traceback analysis</title>
     <style>
-    * {
-        box-sizing: border-box;
-    }
+        :root {
+            color-scheme: light;
+            --ink: #172337;
+            --muted: #69778b;
+            --line: #e2e8f0;
+            --paper: #ffffff;
+            --canvas: #f5f7fb;
+            --accent: #2563eb;
+            --accent-dark: #1d4ed8;
+            --shadow: 0 24px 70px rgba(28, 45, 75, .10), 0 3px 10px rgba(28, 45, 75, .04);
+        }
 
-    body {
-        font-family: Arial, sans-serif;
-        background: #F7F3FF;
-        color: #302447;
-        margin: 0;
-        padding: 40px 20px;
-    }
+        * { box-sizing: border-box; }
 
-    .container {
-        max-width: 800px;
-        margin: auto;
-    }
+        body {
+            min-height: 100vh;
+            margin: 0;
+            padding: 54px 24px 72px;
+            color: var(--ink);
+            background:
+                radial-gradient(ellipse at 12% 0%, rgba(190, 230, 222, .38), transparent 34rem),
+                radial-gradient(ellipse at 96% 18%, rgba(197, 213, 255, .40), transparent 31rem),
+                var(--canvas);
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
 
-    h1 {
-        color: #7851B8;
-    }
+        .container { width: min(100%, 760px); margin: 0 auto; }
 
-    textarea {
-        width: 100%;
-        min-height: 220px;
-        background: #FFFFFF;
-        color: #302447;
-        border: 1px solid #D8C7F2;
-        border-radius: 8px;
-        padding: 15px;
-        font-family: monospace;
-        font-size: 14px;
-        resize: vertical;
-    }
+        .topline {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 46px;
+        }
 
-    textarea:focus {
-        outline: none;
-        border-color: #9874D1;
-        box-shadow: 0 0 0 3px #E9DFFF;
-    }
+        .brand { color: #172337; font-family: Georgia, "Times New Roman", serif; font-size: 21px; font-weight: 600; letter-spacing: -.045em; }
 
-    button {
-        margin-top: 15px;
-        padding: 12px 22px;
-        background: #8561C5;
-        color: white;
-        border: none;
-        border-radius: 6px;
-        cursor: pointer;
-        font-size: 15px;
-    }
+        .status {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: #64748b;
+            font-size: 12px;
+            font-weight: 650;
+            letter-spacing: .02em;
+        }
 
-    button:hover {
-        background: #6945A8;
-    }
+        .status::before { width: 7px; height: 7px; border-radius: 50%; background: #2eb88a; content: ""; box-shadow: 0 0 0 3px #dff7ef; }
 
-    .result {
-        margin-top: 30px;
-        padding: 22px;
-        background: #FFFFFF;
-        border: 1px solid #E5D9F7;
-        border-radius: 10px;
-    }
+        .intro { margin: 0 0 28px; }
+        .eyebrow { margin: 0 0 13px; color: var(--accent); font-size: 11px; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
 
-    .result p {
-        line-height: 1.7;
-    }
+        h1 {
+            margin: 0;
+            color: #142238;
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: clamp(34px, 6vw, 47px);
+            font-weight: 500;
+            letter-spacing: -.045em;
+            line-height: 1.12;
+        }
 
-    .error-message {
-        color: #A34479;
-    }
-</style>
+        .intro-copy { max-width: 540px; margin: 14px 0 0; color: var(--muted); font-size: 16px; line-height: 1.7; }
 
+        .workspace {
+            overflow: hidden;
+            border: 1px solid rgba(218, 226, 238, .9);
+            border-radius: 18px;
+            background: var(--paper);
+            box-shadow: var(--shadow);
+        }
+
+        .workspace-head { display: flex; align-items: center; gap: 12px; padding: 21px 25px; border-bottom: 1px solid #edf1f6; }
+        .step { display: grid; width: 29px; height: 29px; place-items: center; border-radius: 9px; color: #2459bc; background: #edf4ff; font-size: 12px; font-weight: 750; }
+        .workspace-title { margin: 0; color: #26364c; font-size: 14px; font-weight: 700; }
+        .workspace-hint { margin: 3px 0 0; color: #8b97a8; font-size: 12px; }
+        form { padding: 24px 25px 25px; }
+        label { display: block; margin-bottom: 10px; color: #38475c; font-size: 13px; font-weight: 680; }
+
+        textarea {
+            display: block;
+            width: 100%;
+            min-height: 230px;
+            padding: 17px 18px;
+            resize: vertical;
+            border: 1px solid #dce4ee;
+            border-radius: 11px;
+            outline: none;
+            color: #24344a;
+            background: #fbfcfe;
+            font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+            font-size: 13px;
+            line-height: 1.75;
+            transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+        }
+
+        textarea::placeholder { color: #a3adba; }
+        textarea:focus { border-color: #74a2f7; background: #fff; box-shadow: 0 0 0 4px rgba(37, 99, 235, .10); }
+
+        .form-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 18px; }
+        .privacy-note { display: flex; align-items: center; gap: 8px; color: #8793a3; font-size: 12px; }
+        .privacy-note svg { flex: none; color: #8492a5; }
+
+        button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            min-height: 44px;
+            padding: 0 18px;
+            border: 0;
+            border-radius: 9px;
+            color: #fff;
+            background: var(--accent);
+            box-shadow: 0 5px 12px rgba(37, 99, 235, .20);
+            cursor: pointer;
+            font: inherit;
+            font-size: 13px;
+            font-weight: 680;
+            transition: background .18s ease, transform .18s ease, box-shadow .18s ease;
+        }
+
+        button:hover { transform: translateY(-1px); background: var(--accent-dark); box-shadow: 0 7px 16px rgba(37, 99, 235, .25); }
+        button:focus-visible { outline: 3px solid rgba(37, 99, 235, .30); outline-offset: 3px; }
+        button svg { width: 15px; height: 15px; }
+
+        .result { margin-top: 24px; padding: 24px 26px; border: 1px solid #dce7f5; border-radius: 15px; background: #fff; box-shadow: 0 12px 34px rgba(28, 45, 75, .06); }
+        .result h2 { margin: 0 0 18px; color: #172b49; font-family: Georgia, "Times New Roman", serif; font-size: 20px; font-weight: 600; letter-spacing: -.025em; }
+        .result p { margin: 12px 0; color: #536277; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
+        .result p strong { display: inline-block; min-width: 132px; color: #2e4059; font-weight: 680; }
+        .error-message { padding: 13px 15px; border: 1px solid #f2d7d7; border-radius: 9px; color: #a33d48 !important; background: #fff7f7; }
+
+        .footer { margin-top: 22px; color: #97a2b1; font-size: 11px; text-align: center; letter-spacing: .025em; }
+
+        @media (max-width: 560px) {
+            body { padding: 28px 16px 44px; }
+            .topline { margin-bottom: 38px; }
+            .intro-copy { font-size: 15px; }
+            .workspace-head { padding: 18px; }
+            form { padding: 20px 18px; }
+            textarea { min-height: 205px; padding: 14px; font-size: 12px; }
+            .form-footer { align-items: stretch; flex-direction: column; }
+            button { width: 100%; }
+            .result { padding: 20px; }
+            .result p strong { display: block; min-width: 0; }
+        }
+    </style>
 </head>
 <body>
-<div class="container">
-    <h1>PatchProof 🛡️</h1>
-    <p>
-        Your Python debugging assistant.
-        Paste a traceback below to investigate an error.
-    </p>
+<main class="container">
+    <header class="topline">
+        <div class="brand">PatchProof</div>
+        <span class="status">Ready to analyze</span>
+    </header>
 
-    <form method="POST">
-        {% csrf_token %}
-        <label for="traceback_text">
-            <strong>Paste your Python traceback:</strong>
-        </label>
-        <br><br>
-        <textarea
-            id="traceback_text"
-            name="traceback_text"
-            placeholder="Paste your traceback here..."
-            required
-        >{{ submitted_traceback }}</textarea>
+    <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">Python error assistant</p>
+        <h1 id="page-title">Make sense of the traceback.</h1>
+        <p class="intro-copy">Paste the error output below and get a clear breakdown of what Python is telling you.</p>
+    </section>
 
-        <br>
-        <button type="submit">
-            Analyze Error
-        </button>
+    <section class="workspace" aria-labelledby="input-title">
+        <div class="workspace-head">
+            <span class="step" aria-hidden="true">01</span>
+            <div>
+                <h2 class="workspace-title" id="input-title">Add your traceback</h2>
+                <p class="workspace-hint">Include the full output for the clearest results</p>
+            </div>
+        </div>
+        <form method="POST">
+            {% csrf_token %}
+            <label for="traceback_text">Python traceback</label>
+            <textarea
+                id="traceback_text"
+                name="traceback_text"
+                placeholder="Traceback (most recent call last):&#10;  File &quot;your_file.py&quot;, line 12, in ...&#10;    ...&#10;TypeError: ..."
+                required
+            >{{ submitted_traceback }}</textarea>
+            <div class="form-footer">
+                <span class="privacy-note">You can paste the full terminal output</span>
+                <button type="submit">
+                    Analyze traceback
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+            </div>
+        </form>
+    </section>
 
-    </form>
     {% if result %}
-        <div class="result">
-            <h2>Analysis Results</h2>
+        <section class="result" aria-live="polite">
+            <h2>Analysis results</h2>
             {% if result.error %}
                 <p class="error-message">
                     {{ result.error }}
                 </p>
             {% else %}
                 <p>
-                    <strong>Exception Type:</strong>
+                    <strong>Exception type</strong>
                     {{ result.exception_type }}
                 </p>
                 <p>
-                    <strong>Error Message:</strong>
+                    <strong>Error message</strong>
                     {{ result.message }}
                 </p>
                 <p>
-                    <strong>Source File:</strong>
+                    <strong>Source file</strong>
                     {{ result.file|default:"Not identified" }}
                 </p>
                 <p>
-                    <strong>Line Number:</strong>
+                    <strong>Line number</strong>
                     {{ result.line|default:"Not identified" }}
                 </p>
             {% endif %}
-        </div>
+        </section>
     {% endif %}
 
-</div>
+    <footer class="footer">A clearer starting point for your next fix.</footer>
+</main>
 </body>
 </html>
